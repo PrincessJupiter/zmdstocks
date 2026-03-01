@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>终末地证券交易所 Endfield Stock Exchange</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --header-bg: #252525;
+            --text-primary: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --accent-color: #ffd700; /* Endfield Yellow */
+            --up-color: #ff4d4d;
+            --down-color: #00b359;
+            --border-color: #333;
+            --hover-color: #2a2a2a;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 2px; }
+
+        /* Header */
+        header {
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 50px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 1px;
+        }
+
+        .header-info {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+        }
+
+        .lang-switch {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 2px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .lang-switch:hover { color: var(--text-primary); border-color: var(--text-primary); }
+
+        /* Indices Bar */
+        .indices-bar {
+            background: #000;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .indices-wrapper {
+            display: inline-block;
+            padding-left: 100%;
+            animation: scroll-left 60s linear infinite;
+        }
+        
+        .indices-wrapper:hover { animation-play-state: paused; }
+
+        .index-item {
+            display: inline-flex;
+            gap: 5px;
+            margin-right: 25px;
+            font-size: 12px;
+            font-family: 'Roboto Mono', monospace;
+        }
+
+        .important-index { color: var(--accent-color); font-weight: bold; }
+
+        @keyframes scroll-left {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* Main Layout */
+        .main-container {
+            display: grid;
+            grid-template-columns: 300px 1fr 400px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Left Panel: Market */
+        .left-panel {
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            background: var(--card-bg);
+        }
+
+        .market-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            background: #252525;
+        }
+
+        .m-tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            color: var(--text-secondary);
+            background: transparent;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .m-tab:hover { background: #333; }
+
+        .m-tab.active {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border-top: 2px solid var(--accent-color);
+        }
+
+        .stock-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .stock-row {
+            display: grid;
+            grid-template-columns: 1fr 80px 80px;
+            padding: 8px 10px;
+            border-bottom: 1px solid #2a2a2a;
+            cursor: pointer;
+            align-items: center;
+            transition: background 0.1s;
+        }
+
+        .stock-row:hover { background-color: var(--hover-color); }
+        .stock-row.active { background-color: #333; border-left: 3px solid var(--accent-color); }
+        
+        .s-name { font-weight: bold; display: block; font-size: 13px; }
+        .s-code { font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 4px;}
+        .s-price { text-align: right; font-family: 'Roboto Mono', monospace; font-weight: bold; }
+        .s-change { text-align: right; font-family: 'Roboto Mono', monospace; }
+        
+        .tag { font-size: 10px; padding: 1px 3px; border-radius: 2px; margin-left: 4px; }
+        .tag-hk { background: #3b82f6; color: #fff; }
+        .tag-us { background: #8b5cf6; color: #fff; }
+        .tag-fav { color: var(--accent-color); }
+
+        /* Center Panel: Chart & Info */
+        .center-panel {
+            display: flex;
+            flex-direction: column;
+            background: #121212;
+            overflow-y: auto;
+        }
+
+        .stock-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--header-bg);
+        }
+
+        .sh-left h1 { font-size: 24px; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; color: var(--text-primary); }
+        .sh-price { font-size: 32px; font-weight: bold; font-family: 'Roboto Mono', monospace; }
+        .sh-stats { font-size: 14px; display: flex; gap: 15px; align-items: baseline; }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 10px 20px;
+            font-size: 12px;
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .d-item { display: flex; justify-content: space-between; color: var(--text-secondary); }
+        .d-val { color: var(--text-primary); font-family: 'Roboto Mono', monospace; }
+
+        .chart-controls {
+            display: flex;
+            padding: 0 20px;
+            gap: 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--card-bg);
+            height: 40px;
+            align-items: center;
+        }
+
+        .c-tab { 
+            cursor: pointer; font-weight: bold; color: var(--text-secondary); 
+            height: 100%; display: flex; align-items: center; border-bottom: 2px solid transparent;
+        }
+        .c-tab:hover { color: var(--text-primary); }
+        .c-tab.active { color: var(--text-primary); border-bottom: 2px solid var(--accent-color); }
+
+        .chart-area {
+            height: 400px;
+            padding: 10px;
+            position: relative;
+            background: #0f0f0f;
+        }
+
+        .indicators {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background: var(--border-color);
+            padding: 1px;
+            margin-top: 10px;
+        }
+        .ind-box { background: var(--card-bg); padding: 15px; min-height: 120px; }
+        .ind-title { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+
+        .news-flow {
+            margin-top: auto;
+            background: #000;
+            padding: 8px 10px;
+            font-size: 12px;
+            color: var(--accent-color);
+            border-top: 1px solid var(--border-color);
+            white-space: nowrap;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        /* Right Panel: Trade */
+        .right-panel {
+            border-left: 1px solid var(--border-color);
+            background: var(--card-bg);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .asset-card {
+            background: linear-gradient(135deg, #2c2c2c, #1a1a1a);
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .ac-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #ccc; }
+        .ac-big { font-size: 24px; font-weight: bold; color: var(--accent-color); font-family: 'Roboto Mono'; }
+
+        .trade-form { padding: 20px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+        
+        .t-tabs { display: flex; margin-bottom: 15px; background: #333; border-radius: 4px; padding: 2px; }
+        .t-btn { flex: 1; padding: 8px; border: none; background: transparent; color: #aaa; cursor: pointer; border-radius: 4px; font-weight: bold; }
+        .t-btn.active.buy { background: var(--up-color); color: white; }
+        .t-btn.active.sell { background: var(--down-color); color: white; }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: var(--text-secondary); font-size: 12px; }
+        .form-control { 
+            width: 100%; padding: 10px; background: #121212; border: 1px solid #333; 
+            color: white; border-radius: 4px; font-family: 'Roboto Mono'; font-size: 14px;
+        }
+        .form-control:focus { border-color: var(--accent-color); }
+
+        .trade-btn {
+            width: 100%; padding: 12px; border: none; border-radius: 4px; 
+            font-weight: bold; cursor: pointer; margin-top: 10px; font-size: 16px;
+            transition: opacity 0.2s;
+        }
+        .trade-btn:hover { opacity: 0.9; }
+        .btn-buy { background: var(--up-color); color: white; }
+        .btn-sell { background: var(--down-color); color: white; }
+
+        .pos-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        .pos-item {
+            background: #333; border: none; color: #ccc; padding: 6px; 
+            font-size: 12px; cursor: pointer; border-radius: 2px;
+        }
+        .pos-item:hover { background: #444; color: white; }
+
+        /* Profit Calendar Modal */
+        .modal {
+            display: none;
+            position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.85);
+            justify-content: center; align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: var(--card-bg);
+            width: 90%; max-width: 800px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .cal-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 15px;
+        }
+        .cal-cell {
+            background: #252525; padding: 10px 5px; text-align: center; border-radius: 4px;
+            min-height: 80px; display: flex; flex-direction: column; justify-content: space-between;
+            border: 1px solid #333;
+        }
+        .cal-day { font-size: 12px; color: #777; text-align: left; padding-left: 5px; }
+        .cal-val { font-size: 12px; font-weight: bold; font-family: 'Roboto Mono'; }
+
+        /* Store Warehouse */
+        .warehouse-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px;
+            overflow-y: auto; padding-right: 5px;
+        }
+        .wh-item {
+            background: #252525; padding: 10px; border-radius: 4px; text-align: center;
+            border: 1px solid #333; transition: all 0.2s;
+        }
+        .wh-item:hover { border-color: var(--accent-color); transform: translateY(-2px); }
+        .wh-name { font-size: 12px; font-weight: bold; color: var(--accent-color); margin-bottom: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+        .wh-desc { font-size: 10px; color: #888; margin-bottom: 8px; }
+        .wh-btn { 
+            width: 100%; background: #333; color: white; border: none; padding: 5px; 
+            cursor: pointer; border-radius: 2px; font-size: 11px;
+        }
+        .wh-btn:hover { background: var(--accent-color); color: black; }
+
+        /* Utils */
+        .up { color: var(--up-color) !important; }
+        .down { color: var(--down-color) !important; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- Profit Calendar Modal -->
+<div id="profitModal" class="modal">
+    <div class="modal-content">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px; border-bottom:1px solid #333; padding-bottom:10px;">
+            <h2 data-i18n="profit_calendar" style="color:var(--accent-color)">收益日历 Profit Calendar</h2>
+            <button onclick="toggleModal('profitModal')" style="background:none;border:none;color:#fff;cursor:pointer;font-size:20px;">✕</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:15px; background:#111; padding:10px; border-radius:4px;">
+            <span id="cal-total-pl">总盈亏: --</span>
+            <span id="cal-month-pl">本月: --</span>
+        </div>
+        <div class="cal-grid" id="calendar-grid">
+            <!-- JS Generated -->
+        </div>
+    </div>
+</div>
+
+<header>
+    <div class="brand">
+        <span style="color:var(--accent-color); font-size:20px;">❖</span> <span data-i18n="app_name">终末地证券交易所</span>
+    </div>
+    <div class="header-info">
+        <div id="real-time-clock" style="color:#aaa">00:00:00</div>
+        <button class="lang-switch" onclick="toggleLang()">CN/EN</button>
+        <button class="lang-switch" onclick="toggleModal('profitModal')" data-i18n="diary">收益日记</button>
+        <button class="lang-switch" onclick="restartGame()" style="color:#ff4d4d; border-color:#ff4d4d" data-i18n="restart">重开</button>
+    </div>
+</header>
+
+<div class="indices-bar">
+    <div class="indices-wrapper" id="indices-scroller">
+        <!-- JS Generated -->
+    </div>
+</div>
+
+<div class="main-container">
+    <!-- Left: Markets -->
+    <aside class="left-panel">
+        <div class="market-tabs">
+            <button class="m-tab active" onclick="filterMarket('all', this)" data-i18n="all">全部</button>
+            <button class="m-tab" onclick="filterMarket('fav', this)" data-i18n="fav">自选</button>
+            <button class="m-tab" onclick="filterMarket('cn', this)" data-i18n="cn">A股</button>
+            <button class="m-tab" onclick="filterMarket('hk', this)" data-i18n="hk">港股</button>
+            <button class="m-tab" onclick="filterMarket('us', this)" data-i18n="us">美股</button>
+        </div>
+        <div class="stock-list" id="stock-list">
+            <!-- Items -->
+        </div>
+    </aside>
+
+    <!-- Center: Chart & Details -->
+    <main class="center-panel">
+        <div class="stock-header">
+            <div class="sh-left">
+                <h1>
+                    <span id="detail-name">--</span>
+                    <span id="detail-code" style="font-size:14px; color:#777; font-weight:normal;">--</span>
+                    <button id="fav-btn" onclick="toggleFav()" style="background:none;border:none;cursor:pointer;color:#555;font-size:20px;">★</button>
+                </h1>
+                <div class="sh-stats">
+                    <span class="sh-price" id="detail-price">--</span>
+                    <span id="detail-change">--</span>
+                    <span id="detail-pct">--</span>
+                </div>
+            </div>
+            <div class="sh-right" style="text-align:right;">
+                <div style="font-size:12px; color:var(--accent-color); font-weight:bold; letter-spacing:1px;" data-i18n="status_trading">TRADING</div>
+                <div style="font-size:12px; color:#aaa;" id="detail-time">--</div>
+            </div>
+        </div>
+
+        <div class="detail-grid">
+            <div class="d-item"><span data-i18n="open">今开</span> <span class="d-val" id="d-open">--</span></div>
+            <div class="d-item"><span data-i18n="high">最高</span> <span class="d-val" id="d-high">--</span></div>
+            <div class="d-item"><span data-i18n="vol">成交量</span> <span class="d-val" id="d-vol">--</span></div>
+            <div class="d-item"><span data-i18n="pe">市盈率</span> <span class="d-val" id="d-pe">--</span></div>
+            <div class="d-item"><span data-i18n="prev_close">昨收</span> <span class="d-val" id="d-prev">--</span></div>
+            <div class="d-item"><span data-i18n="low">最低</span> <span class="d-val" id="d-low">--</span></div>
+            <div class="d-item"><span data-i18n="amount">成交额</span> <span class="d-val" id="d-amt">--</span></div>
+            <div class="d-item"><span data-i18n="mkt_cap">总市值</span> <span class="d-val" id="d-cap">--</span></div>
+        </div>
+
+        <div class="chart-controls">
+            <span class="c-tab active">分时 Time</span>
+            <span class="c-tab">5日 5D</span>
+            <span class="c-tab">日K Day</span>
+            <span class="c-tab">周K Week</span>
+            <span class="c-tab">年K Year</span>
+        </div>
+
+        <div class="chart-area">
+            <canvas id="mainChart"></canvas>
+        </div>
+
+        <div class="indicators">
+            <div class="ind-box">
+                <div class="ind-title">短线雷达 Radar</div>
+                <div id="radar-text" style="font-size:11px; color:#ccc; line-height:1.5;">资金净流入显著，主力控盘意愿增强。技术指标MACD金叉，短期看多情绪高涨。</div>
+            </div>
+            <div class="ind-box">
+                <div class="ind-title">异动解读 Analysis</div>
+                <div id="analysis-text" style="font-size:11px; color:#ccc; line-height:1.5;">受行业利好消息刺激，开盘急速拉升，成交量配合放大，显示多头力量强劲。</div>
+            </div>
+        </div>
+        
+        <div style="padding:15px 20px;">
+            <div class="ind-title" data-i18n="related_sectors" style="color:var(--text-secondary); font-size:12px; margin-bottom:5px;">相关板块</div>
+            <div style="display:flex; gap:8px; margin-top:5px; flex-wrap:wrap;" id="sector-tags">
+                <!-- Tags -->
+            </div>
+        </div>
+
+        <div class="news-flow">
+            <marquee id="bottom-news" scrollamount="4">Endfield News: 源石工业指数突破新高...</marquee>
+        </div>
+    </main>
+
+    <!-- Right: Trade & Assets -->
+    <aside class="right-panel">
+        <div class="asset-card">
+            <div class="ac-row">
+                <span data-i18n="total_asset">总资产</span>
+                <span class="ac-big" id="asset-total">--</span>
+            </div>
+            <div class="ac-row">
+                <span data-i18n="available">可用资金</span>
+                <span id="asset-cash" style="color:white; font-family:'Roboto Mono'">--</span>
+            </div>
+            <div class="ac-row">
+                <span data-i18n="market_val">持仓市值</span>
+                <span id="asset-stock" style="font-family:'Roboto Mono'">--</span>
+            </div>
+            <div class="ac-row">
+                <span data-i18n="day_pl">当日盈亏</span>
+                <span id="asset-day-pl" style="font-family:'Roboto Mono'">--</span>
+            </div>
+            <div class="ac-row">
+                <span data-i18n="pos_pct">仓位</span>
+                <span id="pos-pct" style="font-family:'Roboto Mono'">0%</span>
+            </div>
+        </div>
+
+        <div class="market-tabs" style="background:#1e1e1e;">
+            <button class="m-tab active" id="tab-trade" onclick="switchRightPanel('trade')" data-i18n="trade">交易</button>
+            <button class="m-tab" id="tab-warehouse" onclick="switchRightPanel('warehouse')" data-i18n="warehouse">仓库</button>
+            <button class="m-tab" id="tab-store" onclick="switchRightPanel('store')" data-i18n="store">商城</button>
+        </div>
+
+        <!-- Trade View -->
+        <div id="panel-trade" class="trade-form">
+            <div class="t-tabs">
+                <button class="t-btn active buy" onclick="setTradeType('buy')" data-i18n="buy">买入 Buy</button>
+                <button class="t-btn sell" onclick="setTradeType('sell')" data-i18n="sell">卖出 Sell</button>
+            </div>
+
+            <div class="form-group">
+                <label data-i18n="symbol">股票代码</label>
+                <input type="text" class="form-control" id="t-code" readonly style="color:#aaa;">
+            </div>
+
+            <div class="form-group">
+                <label data-i18n="price">价格</label>
+                <input type="number" class="form-control" id="t-price" readonly style="color:var(--accent-color); font-weight:bold;">
+            </div>
+
+            <div class="form-group">
+                <label data-i18n="qty">数量 (手/股)</label>
+                <input type="number" class="form-control" id="t-qty" value="100" oninput="updateTradeForm()">
+            </div>
+
+            <div class="pos-grid">
+                <button class="pos-item" onclick="setPos(0.25)">1/4</button>
+                <button class="pos-item" onclick="setPos(0.5)">1/2</button>
+                <button class="pos-item" onclick="setPos(0.75)">3/4</button>
+                <button class="pos-item" onclick="setPos(1)">All</button>
+            </div>
+
+            <div style="font-size:12px; color:#aaa; display:flex; justify-content:space-between; margin-bottom:10px;">
+                <span data-i18n="max_buy">可买: <span id="t-max" style="color:white">0</span></span>
+                <span data-i18n="margin_req">保证金: <span id="t-amt" style="color:var(--accent-color)">0</span></span>
+            </div>
+
+            <div class="leverage-control" style="margin-bottom:15px; background:#111; padding:10px; border-radius:4px;">
+                <label style="font-size:12px;color:#aaa; display:flex; justify-content:space-between;">
+                    <span>杠杆 Leverage</span>
+                    <span id="lev-val" style="color:var(--accent-color); font-weight:bold;">1x</span>
+                </label>
+                <input type="range" id="lev-range" min="1" max="100" value="1" style="width:100%; margin-top:5px; accent-color:var(--accent-color);" oninput="updateLev()">
+            </div>
+
+            <button class="trade-btn btn-buy" id="btn-action" onclick="executeTrade()">立即买入</button>
+        </div>
+
+        <!-- Warehouse View -->
+        <div id="panel-warehouse" class="trade-form hidden">
+            <h3 style="margin-bottom:10px; color:var(--text-secondary); font-size:13px;" data-i18n="my_items">我的物品</h3>
+            <div class="warehouse-grid" id="inventory-list" style="margin-bottom:20px; max-height:200px;">
+                <!-- Items -->
+            </div>
+            <h3 style="margin:10px 0; color:var(--text-secondary); font-size:13px;" data-i18n="my_stocks">持仓股票</h3>
+            <div id="holdings-list" style="flex:1; overflow-y:auto;"></div>
+        </div>
+
+        <!-- Store View -->
+        <div id="panel-store" class="trade-form hidden">
+            <div class="warehouse-grid" id="store-list" style="max-height:100%;">
+                <!-- Items -->
+            </div>
+        </div>
+    </aside>
+</div>
+
+<script>
+    // --- Config & Data ---
+    const CONFIG = {
+        volatility: { min: 0.001, max: 0.08 }, // 0.1% - 8%
+        initCash: 10000000000,
+        lang: 'zh'
+    };
+
+    const TEXTS = {
+        zh: {
+            app_name: '终末地证券交易所', profit_calendar: '收益日历', diary: '收益日记', restart: '重开',
+            all: '全部', fav: '自选', cn: 'A股', hk: '港股', us: '美股',
+            status_trading: '交易中', open: '今开', high: '最高', vol: '成交量', pe: '市盈率',
+            prev_close: '昨收', low: '最低', amount: '成交额', mkt_cap: '总市值',
+            related_sectors: '相关板块', total_asset: '总资产', available: '可用资金',
+            market_val: '持仓市值', day_pl: '当日盈亏', pos_pct: '仓位',
+            trade: '交易', warehouse: '仓库', store: '商城',
+            buy: '买入', sell: '卖出', symbol: '代码', price: '价格', qty: '数量',
+            max_buy: '可买', margin_req: '保证金', my_items: '我的藏品', my_stocks: '持仓明细'
+        },
+        en: {
+            app_name: 'Endfield Exchange', profit_calendar: 'Profit Calendar', diary: 'Profit Diary', restart: 'Reset',
+            all: 'All', fav: 'Watchlist', cn: 'CN', hk: 'HK', us: 'US',
+            status_trading: 'Trading', open: 'Open', high: 'High', vol: 'Vol', pe: 'P/E',
+            prev_close: 'Prev', low: 'Low', amount: 'Amt', mkt_cap: 'Mkt Cap',
+            related_sectors: 'Sectors', total_asset: 'Total Asset', available: 'Cash',
+            market_val: 'Stock Val', day_pl: 'Day P/L', pos_pct: 'Pos %',
+            trade: 'Trade', warehouse: 'Storage', store: 'Store',
+            buy: 'Buy', sell: 'Sell', symbol: 'Symbol', price: 'Price', qty: 'Qty',
+            max_buy: 'Max', margin_req: 'Margin', my_items: 'My Items', my_stocks: 'Positions'
+        }
+    };
+
+    // Endfield World Indices
+    const INDICES = [
+        { name: '维多利亚指数!', val: 12000, base: 12000, important: true },
+        { name: '莱塔尼亚指数', val: 8500, base: 8500 },
+        { name: '卡西米尔指数', val: 9200, base: 9200 },
+        { name: '炎指数!', val: 33000, base: 33000, important: true },
+        { name: '阿戈尔指数', val: 4500, base: 4500 },
+        { name: '乌萨斯指数!', val: 7800, base: 7800, important: true },
+        { name: '拉特兰指数', val: 6666, base: 6666 },
+        { name: '高卢指数', val: 0, base: 0, dead: true }, // Joke
+        { name: '卡兹戴尔指数', val: 2000, base: 2000 },
+        { name: '雷姆必拓指数', val: 15000, base: 15000 },
+        { name: '谢拉格指数', val: 1800, base: 1800 },
+        { name: '哥伦比亚指数!', val: 28000, base: 28000, important: true },
+        { name: '玻利瓦尔指数', val: 3000, base: 3000 },
+        { name: '伊比利亚指数', val: 4000, base: 4000 },
+        { name: '叙拉古指数', val: 5500, base: 5500 },
+        { name: '萨尔贡指数', val: 6000, base: 6000 }
+    ];
+
+    // Store Items (Luxury Pro Max)
+    const STORE_ITEMS = [
+        { id: 'car_u9', name: '仰望 U9', price: 1680000, type: 'Car' },
+        { id: 'car_l5', name: '红旗 L5', price: 6000000, type: 'Car' },
+        { id: 'car_rr', name: 'Rolls-Royce Phantom', price: 12000000, type: 'Car' },
+        { id: 'car_jesko', name: 'Koenigsegg Jesko', price: 45000000, type: 'Car' },
+        { id: 'house_tomson', name: '上海汤臣一品', price: 150000000, type: 'House' },
+        { id: 'house_ny', name: '纽约中央公园顶层', price: 800000000, type: 'House' },
+        { id: 'house_london', name: '伦敦海德公园一号', price: 750000000, type: 'House' },
+        { id: 'jet_g700', name: '湾流 G700', price: 400000000, type: 'Jet' },
+        { id: 'yacht_100m', name: '超级游艇 100m', price: 800000000, type: 'Yacht' },
+        { id: 'island_pacific', name: '太平洋私人岛屿', price: 2000000000, type: 'Island' },
+        { id: 'art_davinci', name: '达芬奇《救世主》', price: 3200000000, type: 'Art' },
+        { id: 'watch_pp', name: '百达翡丽 6300A', price: 220000000, type: 'Watch' },
+        { id: 'ticket_moon', name: '月球旅行双人票', price: 5000000000, type: 'Space' },
+        { id: 'colony_mars', name: '火星殖民地一期', price: 80000000000, type: 'Space' }
+    ];
+
+    // State
+    let user = {
+        cash: CONFIG.initCash,
+        holdings: {}, // { code: { qty, avgPrice, marginUsed } }
+        inventory: [],
+        favs: new Set(),
+        profitHistory: [], // [ { date, profit, total } ]
+        initialAssets: CONFIG.initCash
+    };
+
+    let stocks = [];
+    let selectedStock = null;
+    let chartInstance = null;
+    let priceHistory = {}; // { code: [price...] }
+    let marketFilter = 'all';
+    let tradeType = 'buy';
+    let leverage = 1;
+    let timerIntervals = [];
+
+    // --- Init ---
+    function init() {
+        generateStocks();
+        startLoops();
+        renderIndices();
+        renderStore();
+        updateUI();
+        timerIntervals.push(setInterval(updateClock, 1000));
+        selectStock(stocks[0].code);
+    }
+
+    function generateStocks() {
+        stocks = [];
+        // A Shares
+        const cnNames = ['贵州茅台','宁德时代','中国平安','招商银行','比亚迪','五粮液','长江电力','迈瑞医疗','恒瑞医药','中芯国际','紫金矿业','隆基绿能','药明康德','海康威视','美的集团'];
+        cnNames.forEach((n, i) => stocks.push(createStock('600' + (500+i), n, 'cn', 50 + Math.random()*2000)));
+        
+        // HK Shares
+        const hkNames = ['腾讯控股','阿里巴巴','美团','小米集团','汇丰控股','友邦保险','港交所','中海油','中国移动','联想集团','京东集团','网易','快手','百度集团','农夫山泉'];
+        hkNames.forEach((n, i) => stocks.push(createStock('00' + (700+i), n, 'hk', 10 + Math.random()*500)));
+
+        // US Shares
+        const usNames = ['NVDA','AAPL','MSFT','AMZN','GOOGL','TSLA','META','AMD','NFLX','INTC','ORCL','QCOM','AVGO','TXN','IBM'];
+        usNames.forEach((n, i) => stocks.push(createStock(n, n, 'us', 100 + Math.random()*1000)));
+
+        // Init history
+        stocks.forEach(s => {
+            priceHistory[s.code] = Array(60).fill(0).map((_, i) => s.price * (1 + (Math.random()-0.5)*0.1));
+            priceHistory[s.code][59] = s.price;
+        });
+    }
+
+    function createStock(code, name, region, price) {
+        return {
+            code, name, region, 
+            price: price, 
+            basePrice: price, 
+            vol: Math.floor(Math.random() * 1000000),
+            sector: ['科技','金融','能源','消费','医药','工业'][Math.floor(Math.random()*6)]
+        };
+    }
+
+    function startLoops() {
+        // Clear previous if any
+        timerIntervals.forEach(clearInterval);
+        timerIntervals = [];
+
+        const mainLoop = setInterval(() => {
+            // Price fluctuation
+            stocks.forEach(s => {
+                const range = CONFIG.volatility;
+                const change = s.price * (Math.random() * (range.max - range.min) + range.min) * (Math.random() > 0.5 ? 1 : -1);
+                s.price += change;
+                if(s.price < 0.01) s.price = 0.01;
+                
+                priceHistory[s.code].push(s.price);
+                if(priceHistory[s.code].length > 100) priceHistory[s.code].shift();
+            });
+
+            // Indices fluctuation
+            INDICES.forEach(idx => {
+                if(idx.dead) return;
+                idx.val *= (1 + (Math.random()-0.5)*0.005);
+            });
+
+            // Update UI
+            if(selectedStock) updateChart();
+            renderStockList();
+            renderIndices();
+            updateDetail();
+            updateAssets();
+            updateTradeForm();
+        }, 1000);
+
+        const newsLoop = setInterval(simulateNews, 5000);
+        const profitLoop = setInterval(recordDailyProfit, 60000); // 1 min = 1 day logic
+
+        timerIntervals.push(mainLoop, newsLoop, profitLoop);
+    }
+
+    // --- Logic ---
+    function recordDailyProfit() {
+        const total = getNetAssets();
+        const date = new Date().toLocaleDateString();
+        const profit = total - user.initialAssets;
+        
+        // Find if we already have today
+        const existing = user.profitHistory.find(x => x.date === date);
+        if(existing) {
+            existing.profit = profit;
+            existing.total = total;
+        } else {
+            user.profitHistory.push({ date, profit, total });
+        }
+        
+        if(user.profitHistory.length > 30) user.profitHistory.shift();
+    }
+
+    function getNetAssets() {
+        let stockVal = 0;
+        let marginDebt = 0;
+        
+        for(let c in user.holdings) {
+            const h = user.holdings[c];
+            const s = stocks.find(x => x.code === c);
+            if(s) {
+                stockVal += h.qty * s.price;
+                // Margin Debt = CostBasis - MarginUsed
+                // CostBasis = h.avgPrice * h.qty
+                // MarginDebt = (h.avgPrice * h.qty) - h.marginUsed
+                // Net Asset = Cash + StockVal - MarginDebt
+                marginDebt += (h.avgPrice * h.qty) - h.marginUsed;
+            }
+        }
+        return user.cash + stockVal - marginDebt;
+    }
+
+    // --- UI Render ---
+    function updateClock() {
+        const now = new Date();
+        document.getElementById('real-time-clock').innerText = now.toLocaleTimeString();
+        document.getElementById('detail-time').innerText = now.toLocaleTimeString();
+    }
+
+    function renderIndices() {
+        const html = INDICES.map(i => {
+            const change = ((i.val - i.base)/i.base*100).toFixed(2);
+            const color = change >= 0 ? 'var(--up-color)' : 'var(--down-color)';
+            const cls = i.important ? 'important-index' : '';
+            return `<span class="index-item ${cls}">${i.name}: <span style="color:${color}">${i.val.toFixed(2)} (${change}%)</span></span>`;
+        }).join('');
+        document.getElementById('indices-scroller').innerHTML = html + html; 
+    }
+
+    function renderStockList() {
+        const container = document.getElementById('stock-list');
+        let html = '';
+        const list = stocks.filter(s => {
+            if(marketFilter === 'all') return true;
+            if(marketFilter === 'fav') return user.favs.has(s.code);
+            return s.region === marketFilter;
+        });
+
+        list.forEach(s => {
+            const change = (s.price - s.basePrice);
+            const pct = (change / s.basePrice * 100).toFixed(2);
+            const color = change >= 0 ? 'up' : 'down';
+            const active = selectedStock && selectedStock.code === s.code ? 'active' : '';
+            const tag = s.region === 'hk' ? '<span class="tag tag-hk">HK</span>' : (s.region === 'us' ? '<span class="tag tag-us">US</span>' : '');
+            const fav = user.favs.has(s.code) ? '<span class="tag tag-fav">★</span>' : '';
+            
+            html += `
+                <div class="stock-row ${active}" onclick="selectStock('${s.code}')">
+                    <div>
+                        <span class="s-name">${s.name} ${tag} ${fav}</span>
+                        <span class="s-code">${s.code}</span>
+                    </div>
+                    <div class="s-price ${color}">${s.price.toFixed(2)}</div>
+                    <div class="s-change ${color}">${pct}%</div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function selectStock(code) {
+        selectedStock = stocks.find(s => s.code === code);
+        updateDetail();
+        initChart();
+        updateTradeForm();
+        
+        // Update tags
+        const tags = [selectedStock.sector, '大盘股', '融资融券', '行业龙头'];
+        document.getElementById('sector-tags').innerHTML = tags.map(t => `<span style="background:#333; padding:2px 6px; border-radius:4px; font-size:11px; color:#ccc;">${t}</span>`).join('');
+    }
+
+    function updateDetail() {
+        if(!selectedStock) return;
+        const s = selectedStock;
+        const change = s.price - s.basePrice;
+        const pct = (change / s.basePrice * 100).toFixed(2);
+        const color = change >= 0 ? 'var(--up-color)' : 'var(--down-color)';
+
+        document.getElementById('detail-name').innerText = s.name;
+        document.getElementById('detail-code').innerText = s.code;
+        document.getElementById('detail-price').innerText = s.price.toFixed(2);
+        document.getElementById('detail-price').style.color = color;
+        document.getElementById('detail-change').innerText = (change>0?'+':'') + change.toFixed(2);
+        document.getElementById('detail-change').style.color = color;
+        document.getElementById('detail-pct').innerText = (change>0?'+':'') + pct + '%';
+        document.getElementById('detail-pct').style.color = color;
+        
+        document.getElementById('fav-btn').style.color = user.favs.has(s.code) ? 'var(--accent-color)' : '#555';
+        document.getElementById('fav-btn').innerText = user.favs.has(s.code) ? '★' : '☆';
+
+        document.getElementById('d-open').innerText = s.basePrice.toFixed(2);
+        document.getElementById('d-high').innerText = (s.price * 1.02).toFixed(2);
+        document.getElementById('d-low').innerText = (s.price * 0.98).toFixed(2);
+        document.getElementById('d-vol').innerText = (s.vol / 10000).toFixed(2) + '万';
+        document.getElementById('d-amt').innerText = (s.vol * s.price / 100000000).toFixed(2) + '亿';
+        document.getElementById('d-cap').innerText = (s.price * 500000000 / 100000000).toFixed(2) + '亿';
+        document.getElementById('d-pe').innerText = (Math.random()*50 + 5).toFixed(2);
+        document.getElementById('d-prev').innerText = (s.basePrice * 0.99).toFixed(2);
+    }
+
+    // --- Charting ---
+    function initChart() {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if(chartInstance) chartInstance.destroy();
+
+        const gradient = ctx.createLinearGradient(0,0,0,400);
+        gradient.addColorStop(0, 'rgba(59, 130, 246, 0.2)');
+        gradient.addColorStop(1, 'rgba(59, 130, 246, 0)');
+
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array(60).fill(''),
+                datasets: [{
+                    label: 'Price',
+                    data: priceHistory[selectedStock.code],
+                    borderColor: '#3b82f6',
+                    borderWidth: 1.5,
+                    backgroundColor: gradient,
+                    fill: true,
+                    pointRadius: 0,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { 
+                        position: 'right',
+                        grid: { color: '#333' },
+                        ticks: { color: '#888', font: {family: 'Roboto Mono'} } 
+                    }
+                },
+                animation: false
+            }
+        });
+    }
+
+    function updateChart() {
+        if(chartInstance) {
+            chartInstance.data.datasets[0].data = priceHistory[selectedStock.code];
+            chartInstance.update();
+        }
+    }
+
+    // --- Trade ---
+    function setTradeType(type) {
+        tradeType = type;
+        document.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`.t-btn.${type}`).classList.add('active');
+        document.getElementById('btn-action').className = `trade-btn btn-${type}`;
+        document.getElementById('btn-action').innerText = type === 'buy' ? '立即买入' : '立即卖出';
+        updateTradeForm();
+    }
+
+    function setPos(pct) {
+        if(tradeType === 'buy') {
+            const maxAmt = user.cash * leverage * pct;
+            const qty = Math.floor(maxAmt / selectedStock.price);
+            document.getElementById('t-qty').value = qty;
+        } else {
+            const holding = user.holdings[selectedStock.code];
+            if(holding) {
+                document.getElementById('t-qty').value = Math.floor(holding.qty * pct);
+            } else {
+                document.getElementById('t-qty').value = 0;
+            }
+        }
+        updateTradeForm();
+    }
+
+    function updateLev() {
+        leverage = document.getElementById('lev-range').value;
+        document.getElementById('lev-val').innerText = leverage + 'x';
+        updateTradeForm();
+    }
+
+    function updateTradeForm() {
+        if(!selectedStock) return;
+        const qty = parseInt(document.getElementById('t-qty').value) || 0;
+        const price = selectedStock.price;
+        const amt = qty * price; // Market Value
+        const margin = amt / leverage;
+
+        document.getElementById('t-code').value = selectedStock.code + ' ' + selectedStock.name;
+        document.getElementById('t-price').value = price.toFixed(2);
+        document.getElementById('t-amt').innerText = formatMoney(margin);
+
+        if(tradeType === 'buy') {
+            const max = Math.floor((user.cash * leverage) / price);
+            document.getElementById('t-max').innerText = max;
+        } else {
+            const h = user.holdings[selectedStock.code];
+            document.getElementById('t-max').innerText = h ? h.qty : 0;
+        }
+    }
+
+    function executeTrade() {
+        const qty = parseInt(document.getElementById('t-qty').value);
+        if(!qty || qty <= 0) return alert('Invalid Quantity');
+        const price = selectedStock.price;
+        const amt = qty * price;
+        const margin = amt / leverage;
+
+        if(tradeType === 'buy') {
+            if(user.cash < margin) return alert('Insufficient Funds');
+            user.cash -= margin;
+            
+            if(!user.holdings[selectedStock.code]) {
+                user.holdings[selectedStock.code] = { qty: 0, avgPrice: 0, marginUsed: 0 };
+            }
+            const h = user.holdings[selectedStock.code];
+            
+            // Update Average Price: (OldCost + NewCost) / NewTotalQty
+            // Wait, standard avg price is total COST BASIS / Qty.
+            // Cost Basis here is Price * Qty (Total Value at time of purchase)
+            const oldTotalVal = h.avgPrice * h.qty;
+            const newTotalVal = price * qty;
+            
+            h.avgPrice = (oldTotalVal + newTotalVal) / (h.qty + qty);
+            h.qty += qty;
+            h.marginUsed += margin;
+            
+        } else {
+            const h = user.holdings[selectedStock.code];
+            if(!h || h.qty < qty) return alert('Insufficient Position');
+            
+            // Sell Logic
+            // Released Margin = MarginUsed * (SoldQty / TotalQty)
+            const prop = qty / h.qty;
+            const releasedMargin = h.marginUsed * prop;
+            
+            // Profit/Loss = (CurrentPrice - AvgPrice) * Qty
+            const pnl = (price - h.avgPrice) * qty;
+            
+            // Cash Returned = ReleasedMargin + PnL
+            user.cash += (releasedMargin + pnl);
+            
+            h.qty -= qty;
+            h.marginUsed -= releasedMargin;
+            
+            if(h.qty <= 0) delete user.holdings[selectedStock.code];
+        }
+        updateAssets();
+        updateUI();
+    }
+
+    function updateAssets() {
+        const net = getNetAssets();
+        const pl = net - user.initialAssets;
+        
+        document.getElementById('asset-total').innerText = formatMoney(net);
+        document.getElementById('asset-cash').innerText = formatMoney(user.cash);
+        document.getElementById('asset-stock').innerText = formatMoney(net - user.cash);
+        
+        const plEl = document.getElementById('asset-day-pl');
+        plEl.innerText = (pl>=0?'+':'') + formatMoney(pl);
+        plEl.className = pl >= 0 ? 'ac-big up' : 'ac-big down';
+        plEl.style.fontSize = "16px";
+
+        const posPct = ((net - user.cash) / net * 100).toFixed(1);
+        document.getElementById('pos-pct').innerText = posPct + '%';
+
+        // Update Holdings List
+        let hHtml = '';
+        for(let c in user.holdings) {
+            const h = user.holdings[c];
+            const s = stocks.find(x => x.code === c);
+            if(s) {
+                const mktVal = h.qty * s.price;
+                const gain = (s.price - h.avgPrice) * h.qty;
+                const gainPct = ((s.price - h.avgPrice) / h.avgPrice * 100).toFixed(2);
+                
+                hHtml += `
+                    <div style="background:#222; padding:10px; margin-bottom:5px; border-radius:4px; font-size:12px; border-left:2px solid ${gain>=0?'var(--up-color)':'var(--down-color)'}">
+                        <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:5px;">
+                            <span>${s.name}</span>
+                            <span class="${gain>=0?'up':'down'}">${formatMoney(gain)} (${gainPct}%)</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; color:#888;">
+                            <span>${h.qty}股</span>
+                            <span>市值: ${formatMoney(mktVal)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        document.getElementById('holdings-list').innerHTML = hHtml;
+    }
+
+    // --- Store & Inventory ---
+    function renderStore() {
+        const el = document.getElementById('store-list');
+        el.innerHTML = STORE_ITEMS.map(item => `
+            <div class="wh-item">
+                <div class="wh-name" title="${item.name}">${item.name}</div>
+                <div style="font-size:11px; color:#fff; margin-bottom:5px;">¥${formatMoney(item.price)}</div>
+                <div class="wh-desc">${item.type}</div>
+                <button class="wh-btn" onclick="buyItem('${item.id}')">购买 Buy</button>
+            </div>
+        `).join('');
+    }
+
+    function buyItem(id) {
+        const item = STORE_ITEMS.find(x => x.id === id);
+        if(user.cash >= item.price) {
+            user.cash -= item.price;
+            user.inventory.push(item);
+            updateAssets();
+            renderInventory();
+            alert('购买成功 Purchase Successful: ' + item.name);
+        } else {
+            alert('资金不足 Insufficient Funds');
+        }
+    }
+
+    function renderInventory() {
+        const el = document.getElementById('inventory-list');
+        if(user.inventory.length === 0) {
+            el.innerHTML = '<div style="color:#666; font-size:12px; grid-column:1/-1; text-align:center; padding:20px;">暂无藏品 No Items</div>';
+            return;
+        }
+        // Count items
+        const counts = {};
+        user.inventory.forEach(i => counts[i.name] = (counts[i.name] || 0) + 1);
+        
+        el.innerHTML = Object.keys(counts).map(name => {
+            const item = user.inventory.find(i => i.name === name);
+            return `
+            <div class="wh-item" style="border:1px solid #444;">
+                <div class="wh-name">${name}</div>
+                <div class="wh-desc">x${counts[name]}</div>
+                <div class="wh-desc">${item.type}</div>
+            </div>
+            `;
+        }).join('');
+    }
+
+    // --- Helpers ---
+    function filterMarket(type, btn) {
+        marketFilter = type;
+        if(btn) {
+            document.querySelectorAll('.m-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+        renderStockList();
+    }
+
+    function switchRightPanel(panel) {
+        ['trade', 'warehouse', 'store'].forEach(p => {
+            document.getElementById('panel-' + p).classList.add('hidden');
+            document.getElementById('tab-' + p).classList.remove('active');
+        });
+        document.getElementById('panel-' + panel).classList.remove('hidden');
+        document.getElementById('tab-' + panel).classList.add('active');
+        
+        if(panel === 'warehouse') renderInventory();
+    }
+
+    function toggleFav() {
+        if(!selectedStock) return;
+        if(user.favs.has(selectedStock.code)) {
+            user.favs.delete(selectedStock.code);
+        } else {
+            user.favs.add(selectedStock.code);
+        }
+        updateDetail();
+        renderStockList();
+    }
+
+    function formatMoney(n) {
+        if(Math.abs(n) > 100000000) return (n/100000000).toFixed(2) + '亿';
+        if(Math.abs(n) > 10000) return (n/10000).toFixed(2) + '万';
+        return n.toFixed(2);
+    }
+
+    function toggleLang() {
+        CONFIG.lang = CONFIG.lang === 'zh' ? 'en' : 'zh';
+        updateUI();
+    }
+
+    function updateUI() {
+        const t = TEXTS[CONFIG.lang];
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if(t[key]) el.innerText = t[key];
+        });
+    }
+
+    function simulateNews() {
+        const companies = stocks.map(s => s.name);
+        const actions = [
+            "发布重大利好 Release Major News", "获巨额订单 Wins Big Contract", 
+            "面临监管调查 Under Investigation", "业绩超预期 Earnings Beat",
+            "CEO辞职 CEO Resigns", "遭机构做空 Short Seller Attack"
+        ];
+        const impacts = ["股价暴涨 Soars", "股价跳水 Plunges", "短线震荡 Volatile", "停牌核查 Suspended"];
+        
+        const c = companies[Math.floor(Math.random() * companies.length)];
+        const a = actions[Math.floor(Math.random() * actions.length)];
+        const i = impacts[Math.floor(Math.random() * impacts.length)];
+        
+        const news = `[NEWS] ${new Date().toLocaleTimeString()} ${c} ${a}, ${i}`;
+        document.getElementById('bottom-news').innerText = news;
+    }
+
+    function toggleModal(id) {
+        const el = document.getElementById(id);
+        el.style.display = el.style.display === 'flex' ? 'none' : 'flex';
+        if(id === 'profitModal' && el.style.display === 'flex') renderProfitCalendar();
+    }
+
+    function renderProfitCalendar() {
+        const grid = document.getElementById('calendar-grid');
+        grid.innerHTML = '';
+        
+        // Show last 30 entries or fill with placeholders
+        const data = user.profitHistory.slice().reverse(); // Newest first
+        
+        if(data.length === 0) {
+            grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:20px; color:#666;">暂无数据 No Data Yet</div>';
+            return;
+        }
+
+        data.forEach(d => {
+            const color = d.profit >= 0 ? 'rgba(255, 77, 77, 0.1)' : 'rgba(0, 179, 89, 0.1)';
+            const textColor = d.profit >= 0 ? 'var(--up-color)' : 'var(--down-color)';
+            grid.innerHTML += `
+                <div class="cal-cell" style="background:${color}; border-color:${textColor}">
+                    <span class="cal-day">${d.date}</span>
+                    <span class="cal-val" style="color:${textColor}">${formatMoney(d.profit)}</span>
+                </div>
+            `;
+        });
+        
+        const totalPl = getNetAssets() - user.initialAssets;
+        document.getElementById('cal-total-pl').innerText = `总盈亏 Total P/L: ${formatMoney(totalPl)}`;
+        document.getElementById('cal-total-pl').style.color = totalPl >= 0 ? 'var(--up-color)' : 'var(--down-color)';
+    }
+
+    function restartGame() {
+        if(confirm('确定重开? Reset Game?')) {
+            location.reload();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
